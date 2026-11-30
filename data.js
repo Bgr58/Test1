@@ -72,11 +72,11 @@ const NATIONAL_ALIASES = {
 
 const cache = new Map();
 const FAIL_TTL = 10 * 60_000; // ulaşılamayan kaynağı 10 dk tekrar deneme (her istek beklemesin)
-async function cached(key, ttlMs, fn) {
+async function cached(key, ttlMs, fn, failTtl = FAIL_TTL) {
   const hit = cache.get(key);
   if (hit && 'value' in hit && Date.now() - hit.at < ttlMs) return hit.value;
   if (hit?.pending) return hit.pending;
-  if (hit?.error && Date.now() - hit.failedAt < FAIL_TTL) {
+  if (hit?.error && Date.now() - hit.failedAt < failTtl) {
     if ('value' in hit) return hit.value;
     throw hit.error;
   }
@@ -332,7 +332,7 @@ async function clubEloList() {
     }
     clubEloStatus = { ok: true, detail: `${list.length} kulüp` };
     return list;
-  });
+  }, 3 * 3600_000); // ulaşılamazsa 3 saatte bir tekrar dene
 }
 
 export function parseEloratings(worldTsv, teamsTsv) {
@@ -416,7 +416,13 @@ export async function findElo({ id, name, national }) {
     return null;
   }
   try {
-    const hit = matchClub(team?.short || nm, await clubEloList()) || matchClub(nm, await clubEloList());
+    // ClubElo'yu BEKLEME: liste önbellekte varsa kullan, yoksa arka planda dene ve hemen puan durumuna geç
+    const ce = cache.get('clubelo');
+    const fresh = ce && 'value' in ce && Date.now() - ce.at < 6 * 3600_000;
+    if (!fresh) clubEloList().catch(() => {});
+    if (ce?.error && !('value' in ce)) throw ce.error;
+    const list = ce && 'value' in ce ? ce.value : null;
+    const hit = list && (matchClub(team?.short || nm, list) || matchClub(nm, list));
     if (hit) return { elo: hit.elo, club: hit.club, source: 'ClubElo' };
   } catch (e) {
     // aynı uyarıyı her takımda tekrarlama (6 saatte bir yeter)

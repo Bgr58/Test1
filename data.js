@@ -27,7 +27,18 @@ export const COMPETITIONS = [
   { id: 'uefa.euro', name: 'EURO', nameEn: 'EURO', tag: '#EURO', group: 'Milli takımlar', national: true },
   { id: 'uefa.euroq', name: 'EURO Elemeleri', nameEn: 'EURO Qualifiers', tag: '#EUROQualifiers', group: 'Milli takımlar', national: true },
   { id: 'fifa.friendly', name: 'Hazırlık Maçları', nameEn: 'International Friendly', tag: '#InternationalFriendly', group: 'Milli takımlar', national: true },
+  // Gizli "güç ligleri": fikstür/turnuva listesinde görünmez; Avrupa kupalarındaki bu ülke takımlarına
+  // puan durumundan güç tahmini, aramada bulunabilirlik ve doğru saat dilimi sağlar (ClubElo'ya ulaşılamazsa önemli).
+  { id: 'ned.1', name: 'Eredivisie', nameEn: 'Eredivisie', tz: 'Europe/Amsterdam', tag: '#Eredivisie', group: 'Diğer', national: false, base: 1640, hidden: true },
+  { id: 'bel.1', name: 'Belçika Pro League', nameEn: 'Belgian Pro League', tz: 'Europe/Brussels', tag: '#ProLeague', group: 'Diğer', national: false, base: 1610, hidden: true },
+  { id: 'gre.1', name: 'Yunanistan Süper Lig', nameEn: 'Greek Super League', tz: 'Europe/Athens', tag: '#SuperLeagueGreece', group: 'Diğer', national: false, base: 1580, hidden: true },
+  { id: 'sco.1', name: 'İskoçya Premiership', nameEn: 'Scottish Premiership', tz: 'Europe/London', tag: '#SPFL', group: 'Diğer', national: false, base: 1570, hidden: true },
+  { id: 'aut.1', name: 'Avusturya Bundesliga', nameEn: 'Austrian Bundesliga', tz: 'Europe/Vienna', tag: '#Bundesliga', group: 'Diğer', national: false, base: 1570, hidden: true },
+  { id: 'den.1', name: 'Danimarka Superliga', nameEn: 'Danish Superliga', tz: 'Europe/Copenhagen', tag: '#Superliga', group: 'Diğer', national: false, base: 1560, hidden: true },
+  { id: 'nor.1', name: 'Norveç Eliteserien', nameEn: 'Eliteserien', tz: 'Europe/Oslo', tag: '#Eliteserien', group: 'Diğer', national: false, base: 1530, hidden: true },
+  { id: 'swe.1', name: 'İsveç Allsvenskan', nameEn: 'Allsvenskan', tz: 'Europe/Stockholm', tag: '#Allsvenskan', group: 'Diğer', national: false, base: 1500, hidden: true },
 ];
+export const VISIBLE_COMPETITIONS = COMPETITIONS.filter((c) => !c.hidden);
 const COMP = Object.fromEntries(COMPETITIONS.map((c) => [c.id, c]));
 
 // Türkçe ülke adlarıyla aranabilsin diye (ESPN İngilizce isim kullanır)
@@ -216,7 +227,7 @@ export async function teamIndex() {
 }
 
 function primaryLeague(team) {
-  return team.comps.find((c) => COMP[c]?.base) || team.comps[0];
+  return team.comps.find((c) => COMP[c]?.base && !COMP[c].hidden) || team.comps.find((c) => COMP[c]?.base) || team.comps[0];
 }
 
 export async function searchTeams(q, limit = 12) {
@@ -261,7 +272,7 @@ export async function getTeam(id, national) {
 }
 
 // ------------------------------------------------------------- fikstür
-export async function fixtures(date, comps = COMPETITIONS.map((c) => c.id)) {
+export async function fixtures(date, comps = VISIBLE_COMPETITIONS.map((c) => c.id)) {
   const d = String(date).replace(/-/g, '');
   if (!/^\d{8}$/.test(d)) throw new Error('Tarih YYYY-MM-DD olmalı');
   const ids = comps.filter((c) => COMP[c]);
@@ -292,17 +303,34 @@ export async function fixtures(date, comps = COMPETITIONS.map((c) => c.id)) {
 }
 
 // ------------------------------------------------------------- güç (Elo)
+// Hata sebebini anlaşılır yaz (DNS, bağlantı reddi, zaman aşımı, HTTP kodu…)
+function reason(e) {
+  const c = e?.cause?.code || e?.code;
+  const map = {
+    ENOTFOUND: 'alan adı bulunamadı (DNS / internet)', ECONNREFUSED: 'bağlantı reddedildi', ECONNRESET: 'bağlantı koptu',
+    ETIMEDOUT: 'zaman aşımı', UND_ERR_CONNECT_TIMEOUT: 'bağlantı zaman aşımı', CERT_HAS_EXPIRED: 'sertifika hatası',
+  };
+  if (e?.name === 'AbortError') return 'zaman aşımı (12 sn)';
+  return map[c] || c || e?.message || String(e);
+}
+
+export let clubEloStatus = { ok: null, detail: '' };
+
 async function clubEloList() {
   return cached('clubelo', 6 * 3600_000, async () => {
     const day = new Date().toISOString().slice(0, 10);
-    const text = await Promise.any([
-      getText(`http://api.clubelo.com/${day}`),
-      getText(`https://api.clubelo.com/${day}`),
-    ]).catch(() => {
-      throw new Error('ClubElo erişilemedi');
+    const urls = [`http://api.clubelo.com/${day}`, `https://api.clubelo.com/${day}`];
+    const text = await Promise.any(urls.map((u) => getText(u).catch((e) => Promise.reject(new Error(`${u.split(':')[0]}: ${reason(e)}`))))).catch((agg) => {
+      const detail = (agg.errors || []).map((e) => e.message).join(' · ');
+      clubEloStatus = { ok: false, detail };
+      throw new Error(`ClubElo erişilemedi (${detail})`);
     });
     const list = parseClubEloCsv(text);
-    if (!list.length) throw new Error('ClubElo boş yanıt');
+    if (!list.length) {
+      clubEloStatus = { ok: false, detail: 'boş/anlaşılamayan yanıt' };
+      throw new Error('ClubElo boş yanıt');
+    }
+    clubEloStatus = { ok: true, detail: `${list.length} kulüp` };
     return list;
   });
 }
@@ -366,6 +394,13 @@ async function standingsElo(team) {
   return { elo, source: `puan durumu tahmini (${COMP[lg].name})` };
 }
 
+export async function checkClubElo() {
+  try {
+    await clubEloList();
+  } catch { /* durum clubEloStatus'ta */ }
+  return clubEloStatus;
+}
+
 export async function findElo({ id, name, national }) {
   const team = id ? await getTeam(id, national).catch(() => null) : null;
   const nm = team?.name || name;
@@ -384,7 +419,11 @@ export async function findElo({ id, name, national }) {
     const hit = matchClub(team?.short || nm, await clubEloList()) || matchClub(nm, await clubEloList());
     if (hit) return { elo: hit.elo, club: hit.club, source: 'ClubElo' };
   } catch (e) {
-    console.warn('[clubelo]', e.message);
+    // aynı uyarıyı her takımda tekrarlama (6 saatte bir yeter)
+    if (Date.now() - (findElo.lastWarn || 0) > 6 * 3600_000) {
+      findElo.lastWarn = Date.now();
+      console.warn(`[güç] ${e.message} → güç puanları ESPN puan durumundan tahmin ediliyor (sorun değil).`);
+    }
   }
   if (team) {
     try {
@@ -396,6 +435,9 @@ export async function findElo({ id, name, national }) {
   }
   const fb = matchClub(nm, fallbackList());
   if (fb) return { elo: fb.elo, club: fb.club, source: 'yaklaşık tablo' };
+  // Ligi bilinmeyen Avrupa kupası takımı: oynadığı kupanın tipik seviyesi
+  const tier = team && [['uefa.champions', 1650], ['uefa.europa', 1580], ['uefa.europa.conf', 1500]].find(([c]) => team.comps.includes(c));
+  if (tier) return { elo: tier[1], source: `turnuva seviyesi tahmini (${COMP[tier[0]].name})` };
   return { elo: DEFAULT_ELO, source: 'varsayılan' };
 }
 

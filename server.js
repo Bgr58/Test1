@@ -13,7 +13,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COMPETITIONS, searchTeams, fixtures, findElo, fetchWithTimeout, teamIndex, matchResult } from './data.js';
+import { VISIBLE_COMPETITIONS, searchTeams, fixtures, findElo, fetchWithTimeout, teamIndex, matchResult, checkClubElo } from './data.js';
 import { YouTube } from './youtube.js';
 import { Automation } from './automation.js';
 
@@ -89,7 +89,7 @@ async function handleApi(req, res, url, q) {
   // Değişiklik yapan istekler sadece kendi sayfamızdan (başka siteler bu başlığı ekleyemez)
   if (m !== 'GET' && req.headers['x-requested-with'] !== 'mac-tahmin') return send(res, 403, { error: 'İzin yok' });
 
-  if (p === '/api/competitions') return send(res, 200, { competitions: COMPETITIONS.map(({ base, ...c }) => c) });
+  if (p === '/api/competitions') return send(res, 200, { competitions: VISIBLE_COMPETITIONS.map(({ base, hidden, ...c }) => c) });
   if (p === '/api/teams') {
     if (!q('q')) return send(res, 200, { teams: [] });
     return send(res, 200, { teams: await searchTeams(q('q'), Math.min(30, +q('limit') || 12)) });
@@ -264,5 +264,7 @@ server.listen(PORT, () => {
   // Takım listesini arka planda ısıt; internet sorunu varsa hemen görünsün
   teamIndex()
     .then((all) => console.log(`✓ ${all.length} takım yüklendi (ESPN)`))
+    .then(() => checkClubElo())
+    .then((st) => console.log(st.ok ? `✓ ClubElo güç puanları alındı (${st.detail})` : `ℹ ClubElo'ya ulaşılamadı: ${st.detail}\n  → Güç puanları ESPN puan durumundan tahmin edilecek; araç normal çalışır.`))
     .catch((e) => console.warn(`✗ Takım listesi alınamadı: ${e.message} — internet bağlantını kontrol et`));
 });

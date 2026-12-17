@@ -388,3 +388,21 @@ test('araç kapalıyken biten maçlar: açılınca sonuç alınır; otomatik aç
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('başka bilgisayardan taşınan kuyruk: Windows klasör yolu bu bilgisayara göre yeniden hesaplanır', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'mt9-'));
+  try {
+    const { mkdir } = await import('node:fs/promises');
+    await mkdir(path.join(root, 'data'), { recursive: true });
+    const f = fixture('w1', 24);
+    await writeFile(path.join(root, 'data', 'queue.json'), JSON.stringify({
+      jobs: [{ id: 'abc123', fixture: f, status: 'ready', modeId: 'ring', result: { score: [1, 0] }, dir: 'C:\\\\Users\\\\eski\\\\Desktop\\\\mac\\\\output\\\\x' }],
+    }));
+    const a = new Automation({ root, port: 0, youtube: null, log: { log() {}, warn() {}, error() {} } });
+    await a.load();
+    const j = a.getJob('abc123');
+    assert.ok(j.dir.startsWith(path.join(root, 'output')), 'yeni yol bu bilgisayarın output klasöründe olmalı: ' + j.dir);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

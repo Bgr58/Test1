@@ -1,7 +1,7 @@
 // Otomatik kuyruk: seçilen maçların videolarını arka planda (görünmez tarayıcıda) üretir,
 // output/ klasörüne kaydeder ve YouTube bağlıysa maç saatinden önce yayına girecek şekilde zamanlar.
 import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
-import { createWriteStream } from 'node:fs';
+import { createWriteStream, existsSync } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -100,6 +100,8 @@ export class Automation {
     for (const j of this.state.jobs) {
       if (j.status === 'rendering') j.status = 'queued';
       if (j.status === 'uploading') j.status = 'rendered';
+      // başka bilgisayardan (ör. Windows → Mac) taşınan kayıt: eski klasör yolu burada yoksa bu bilgisayara göre yeniden hesapla
+      if (j.dir && !existsSync(j.dir)) j.dir = this.jobDir(j);
     }
     await this.save();
   }
@@ -458,7 +460,10 @@ export class Automation {
         lastErr = e;
       }
     }
-    throw new Error(`Tarayıcı başlatılamadı (Edge/Chrome bulunamadı): ${lastErr?.message?.split('\n')[0]}`);
+    const hint = process.platform === 'darwin'
+      ? 'Mac için: Google Chrome kur ya da Terminal\'de araç klasöründe "npx playwright-core install chromium" çalıştır (baslat.command bunu kendisi yapar).'
+      : 'Edge veya Chrome kurulu olmalı.';
+    throw new Error(`Tarayıcı başlatılamadı. ${hint} (${lastErr?.message?.split('\n')[0]})`);
   }
 
   async render(job) {

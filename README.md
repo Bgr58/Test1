@@ -22,6 +22,26 @@ node server.js
 Ardından **Chrome** veya **Edge** ile <http://localhost:3000> adresini aç.
 Kayıt sırasında sekme açık ve görünür kalmalı (tarayıcı arka plandaki sekmeyi yavaşlatır).
 
+### 🍎 Mac kurulumu
+
+1. **Node.js** kur: <https://nodejs.org> → LTS → *macOS Installer (.pkg)*. Homebrew kullanıyorsan `brew install node` da olur.
+2. **Terminal**'i aç (Spotlight: ⌘ + Boşluk → "Terminal") ve aracı ana klasörüne indir.
+   Masaüstü/Belgeler yerine ana klasör öneriliyor, çünkü macOS bu klasörlere arka plandan erişimi kısıtlar:
+   ```bash
+   cd ~ && curl -L -o mac-tahmin.zip https://github.com/Bgr58/Test1/archive/refs/heads/claude/sleepy-archimedes-mzmfp9.zip && unzip -q mac-tahmin.zip && mv Test1-claude-sleepy-archimedes-mzmfp9 mac-tahmin && rm mac-tahmin.zip && chmod +x mac-tahmin/*.command && open mac-tahmin
+   ```
+3. Açılan Finder penceresinde **`baslat.command`** dosyasına çift tıkla. İlk açılışta gerekli bileşen kurulur.
+   Mac'te Chrome yoksa arka plan video üretimi için ücretsiz Chromium bir kerelik (~150 MB) indirilir.
+   Panel tarayıcıda açılır. Video kaydı için **Chrome** önerilir.
+4. (İsteğe bağlı) **`otomatik-baslat-ekle.command`**: Mac açılınca araç arka planda (pencere olmadan) kendiliğinden başlar.
+   Panel her zaman <http://localhost:3000>. Kayıtlar `data/server.log` dosyasında. Kaldırmak için `otomatik-baslat-kaldir.command`.
+5. **Güncelleme:** **`guncelle.command`**'a çift tıkla. `data`, `output`, `music` ve `sounds` korunur;
+   otomatik başlatma açıksa araç yeni sürümle kendiliğinden yeniden başlar.
+
+**Windows'tan taşıma:** Eski bilgisayardaki aracın **`data`** klasörünü (YouTube bağlantısı, kuyruk, tahmin karnesi)
+ve istersen `output`, `music`, `sounds` klasörlerini Mac'teki `~/mac-tahmin` içine kopyala.
+Eski klasör yolları Mac'e göre otomatik düzeltilir.
+
 ### Güncelleme
 
 **Eski klasörü silme.** `data/` (YouTube bağlantısı, kuyruk) ve `output/` (üretilen videolar) klasörleri kaybolur.
@@ -247,6 +267,9 @@ Tüm sesler Web Audio ile sentezlenir. Ses dosyası kullanılmadığı için tel
 server.js               statik sunucu + API uçları (/api/teams, /api/fixtures, /api/elo, /api/img)
 data.js                 ESPN / ClubElo / eloratings veri katmanı, önbellek, kulüp renkleri
 baslat.bat              Windows için çift tıkla başlat (ilk açılışta gerekli bileşeni kurar)
+baslat.command          Mac için çift tıkla başlat (gerekirse Chromium indirir)
+guncelle.command        Mac için tek tıkla güncelleme (kullanıcı verileri korunur)
+otomatik-baslat-*.command  Mac açılınca arka planda başlatmayı ekle/kaldır (launchd)
 otomatik-baslat-*.bat   bilgisayar açılınca otomatik başlatmayı ekle/kaldır
 automation.js           otomatik kuyruk: arka planda üretim, klasöre kayıt, yayın zamanlama
 youtube.js              YouTube Data API: Google ile bağlanma, zamanlanmış yükleme, kapak

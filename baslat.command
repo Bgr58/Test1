@@ -1,16 +1,18 @@
 #!/bin/bash
 # Maç Tahmin Shorts — Mac başlatıcı (çift tıkla)
 cd "$(dirname "$0")" || exit 1
-PORT="${PORT:-3000}"
+source ./mac-port.sh
 
 if ! command -v node >/dev/null 2>&1; then
   echo "Node.js bulunamadı. https://nodejs.org adresinden LTS sürümünü (macOS Installer) kurup tekrar dene."
   read -r -p "Kapatmak için Enter'a bas..." _; exit 1
 fi
 
+# Port seç: 3000'i başka bir uygulama (ör. başka bir yerel uygulama) kullanıyorsa boş bir porta geç
+pick_port
 # Zaten çalışıyorsa (ör. otomatik başlatma açıksa) sadece paneli aç
-if curl -s -o /dev/null --max-time 2 "http://localhost:$PORT/api/competitions"; then
-  echo "Araç zaten çalışıyor, panel açılıyor..."
+if is_ours "$PORT"; then
+  echo "Araç zaten çalışıyor, panel açılıyor: http://localhost:$PORT"
   open "http://localhost:$PORT"
   exit 0
 fi
@@ -32,5 +34,6 @@ echo ""
 echo "Maç Tahmin aracı çalışıyor. Bu pencereyi KAPATMA (küçültebilirsin)."
 echo "Otomatik kuyruk bu pencere açık olduğu sürece işlenir."
 echo ""
-( sleep 2; open "http://localhost:$PORT" ) &
-exec node server.js
+echo "Panel: http://localhost:$PORT"
+( for i in 1 2 3 4 5 6 7 8 9 10; do sleep 1; is_ours "$PORT" && break; done; open "http://localhost:$PORT" ) &
+PORT="$PORT" exec node server.js

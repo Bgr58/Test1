@@ -258,6 +258,15 @@ const server = http.createServer(async (req, res) => {
 });
 
 await automation.load();
+server.on('error', (e) => {
+  if (e.code === 'EADDRINUSE') {
+    console.error(`\n✗ ${PORT} numaralı port başka bir uygulama tarafından kullanılıyor.`);
+    console.error(`  Başka bir port ile başlat: PORT=3210 node server.js  (Mac'te baslat.command bunu kendisi yapar)\n`);
+    process.exit(1);
+  }
+  throw e;
+});
+
 server.listen(PORT, () => {
   console.log(`\n⚽ Maç Tahmin aracı hazır: http://localhost:${PORT}\n`);
   automation.start();

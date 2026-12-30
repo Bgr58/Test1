@@ -38,6 +38,10 @@ Kayıt sırasında sekme açık ve görünür kalmalı (tarayıcı arka plandaki
 5. **Güncelleme:** **`guncelle.command`**'a çift tıkla. `data`, `output`, `music` ve `sounds` korunur;
    otomatik başlatma açıksa araç yeni sürümle kendiliğinden yeniden başlar.
 
+**Port:** Araç normalde http://localhost:3000 adresinde açılır. 3000'i Mac'te başka bir uygulama kullanıyorsa,
+`baslat.command` ve `otomatik-baslat-ekle.command` boş bir porta (ör. **3210**) geçer, bunu `data/port` dosyasında hatırlar ve
+tarayıcıda doğru adresi açar. Diğer uygulamaya dokunulmaz. YouTube bağlantısı her portta çalışır.
+
 **Windows'tan taşıma:** Eski bilgisayardaki aracın **`data`** klasörünü (YouTube bağlantısı, kuyruk, tahmin karnesi)
 ve istersen `output`, `music`, `sounds` klasörlerini Mac'teki `~/mac-tahmin` içine kopyala.
 Eski klasör yolları Mac'e göre otomatik düzeltilir.
